@@ -24,6 +24,7 @@ Usage
   python polish.py --verbatim "..." --query "..."
 """
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -34,7 +35,13 @@ from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
 from src.build_index import _tokenize
 
-MODEL_NAME = "google/flan-t5-large"
+# flan-t5-large (~3GB) by default; on Streamlit Community Cloud (~2.7GB RAM cap,
+# repo mounted under /mount/src) it would be OOM-killed, so fall back to
+# flan-t5-base there. POLISH_MODEL overrides either way.
+_ON_STREAMLIT_CLOUD = Path("/mount/src").is_dir()
+MODEL_NAME = os.environ.get(
+    "POLISH_MODEL", "google/flan-t5-base" if _ON_STREAMLIT_CLOUD else "google/flan-t5-large"
+)
 MAX_INPUT_TOKENS = 512
 FAITHFULNESS_THRESHOLD = 0.35  # a good paraphrase uses different words than the
                                 # source by design -- this only guards against the
@@ -56,6 +63,9 @@ _model_cache = {}
 
 
 def load_polisher():
+    from src.generate_rag import MODEL_NAME as RAG_MODEL_NAME, load_generator
+    if MODEL_NAME == RAG_MODEL_NAME:
+        return load_generator()  # same weights -- share one copy instead of loading twice
     if "model" not in _model_cache:
         _model_cache["tokenizer"] = AutoTokenizer.from_pretrained(MODEL_NAME)
         _model_cache["model"] = AutoModelForSeq2SeqLM.from_pretrained(MODEL_NAME)

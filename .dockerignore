@@ -1,0 +1,9 @@
+venv/
+.venv/
+.git/
+.claude/
+data/raw/
+data/raw.zip
+data/text/
+state/
+__pycache__/

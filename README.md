@@ -15,7 +15,8 @@ pipeline (see `docs/ERROR_ANALYSIS.md` for why, and what that trades off).
 ```
 pharma-chatbot/
 ├── app.py                       ← Phase 4: Streamlit chat UI (entry point)
-├── requirements.txt
+├── requirements.txt             ← pinned app runtime deps (what Streamlit Cloud installs)
+├── requirements-dev.txt         ← + Phase 1 data-pipeline deps
 ├── docs/
 │   ├── PHASE_PLAN.md            ← the build roadmap this repo follows
 │   ├── ERROR_ANALYSIS.md        ← every known failure mode, reproduced + explained
@@ -50,7 +51,7 @@ pharma-chatbot/
 
 ```bash
 python -m venv venv && venv\Scripts\activate    # (or source venv/bin/activate on Linux/Mac)
-pip install -r requirements.txt
+pip install -r requirements-dev.txt             # full pipeline; requirements.txt alone just runs the app
 export OPENFDA_API_KEY="your_free_key"          # https://open.fda.gov/apis/authentication/ (optional, raises rate limit)
 ```
 
@@ -130,3 +131,19 @@ reproduced with concrete examples, not just the passing-case numbers.
 - The "polished" generator's flan-t5-large download (~3GB) is a one-time
   cost on first use; chosen over a hosted GPT API deliberately, to keep this
   a locally-run, no-cost, no-API-key part of the project's own pipeline.
+
+## Deployment (Streamlit Community Cloud, free)
+
+1. Sign in at https://share.streamlit.io with GitHub, then **Create app → Deploy a public app from GitHub**.
+2. Repo `HetvSoni/Compliance-Chatbot`, branch `main`, main file `app.py`.
+3. **Advanced settings → Python 3.11** (matches the env the pickled models were saved from).
+4. Deploy. Streamlit Cloud installs `requirements.txt` (CPU-only torch).
+
+The free tier caps RAM at ~2.7GB, so flan-t5-large (~3GB) can't load there:
+`src/polish.py` detects Streamlit Cloud and uses flan-t5-base for "polished"
+answers instead (override with a `POLISH_MODEL` secret). Locally it still
+uses flan-t5-large. The first polished/RAG query after a cold start downloads
+the model (~1GB), and apps sleep after a few days without traffic.
+
+A `Dockerfile` is also included for any Docker host with more RAM (it bakes in
+flan-t5-base/large).
